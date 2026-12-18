@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#0c0c0c"/>
+  <polygon points="0,0 512,0 512,400 0,512" fill="#f3eee4"/>
+  <g fill="#0c0c0c" opacity=".18">
+    <circle cx="40" cy="40" r="5"/><circle cx="80" cy="40" r="5"/><circle cx="120" cy="40" r="5"/><circle cx="60" cy="75" r="5"/><circle cx="100" cy="75" r="5"/><circle cx="40" cy="110" r="5"/><circle cx="80" cy="110" r="5"/>
+  </g>
+  <rect x="96" y="232" width="320" height="40" fill="#0c0c0c"/>
+  <rect x="76" y="176" width="44" height="152" fill="#e5262e"/>
+  <rect x="392" y="176" width="44" height="152" fill="#e5262e"/>
+  <rect x="40" y="208" width="30" height="88" fill="#0c0c0c"/>
+  <rect x="442" y="208" width="30" height="88" fill="#0c0c0c"/>
+  <text x="256" y="470" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="84" fill="#e5262e" transform="skewX(-10) translate(80 0)">DOJO</text>
+</svg>

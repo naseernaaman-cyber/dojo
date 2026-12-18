@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Pictogrammes — aperçu</title>
+<style>
+body{margin:0;background:#0c0c0c;color:#f3eee4;font:500 13px system-ui,sans-serif}
+.g{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;padding:14px}
+.c{background:#1f1f1f;background-image:radial-gradient(rgba(243,238,228,.16) 1px,transparent 1.5px);background-size:6px 6px;border:2px solid rgba(243,238,228,.2);border-radius:2px}
+.c svg{display:block;width:100%;height:auto}
+.c p{margin:0;padding:4px 8px 6px;font-weight:700}
+</style>
+</head>
+<body>
+<div class="g" id="g"></div>
+<script src="pictos.js"></script>
+<script>
+var ids = Object.keys(PAT), cells = [];
+ids.forEach(function (id) {
+  var c = document.createElement('div'); c.className = 'c';
+  c.innerHTML = '<svg viewBox="0 0 120 96"><g></g></svg><p>' + id + ' · ' + PAT[id] + '</p>';
+  document.getElementById('g').appendChild(c); cells.push({ id: id, g: c.querySelector('g') });
+});
+function render(ph) {
+  cells.forEach(function (c) {
+    var P = PATS[PAT[c.id]], r = picto(PAT[c.id], tempo(P.con, ph));
+    c.g.setAttribute('transform', r.tf);
+    c.g.innerHTML = '<polyline points="' + r.trail + '" fill="none" stroke="#e5262e" stroke-opacity=".55" stroke-width="' + r.tw + '" stroke-dasharray="2 2.5"/>' +
+      r.paths.map(function (q) { return '<path d="' + q.d + '" fill="' + q.f + '" stroke="' + q.s + '" stroke-width="' + q.w + '" opacity="' + q.o + '" stroke-linecap="round" stroke-linejoin="round"/>'; }).join('');
+  });
+}
+window.FREEZE = null;
+function loop(ts) { render(window.FREEZE !== null ? window.FREEZE : (ts / PERIOD) % 1); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

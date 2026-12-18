@@ -1,0 +1,10 @@
+node_modules
+dist
+dev-dist
+*.local
+
+# données personnelles et outils locaux : hors du dépôt public
+CLAUDE.md
+1.md
+.claude
+*.tsbuildinfo
