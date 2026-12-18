@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../lib/db';
-import { ARC, P, RIR, estMin, isMuscu, itName, linesFor, planFor, planW, stepGoal, weekOf, type SessionKey } from '../lib/program';
+import { ARC, P, RIR, estMin, hiitOk, isMuscu, itName, linesFor, planFor, planW, stepGoal, weekOf, type SessionKey } from '../lib/program';
 import { startSession, totals, useLive, useSettings, useSwaps } from '../lib/logic';
 import { DL, addD, dIdx, fr, longDate, mondayOf, today } from '../lib/dates';
 import Picto from '../components/Picto';
@@ -55,7 +55,7 @@ export default function Today({ go }: { go: (t: Tab) => void }) {
             ) : (
               <><p className="d" style={{ fontSize: 22, lineHeight: 1.05 }}>{itName(it)}</p>
                 <p style={{ fontSize: 13, fontWeight: 700, marginTop: 4 }}>
-                  {muscu ? P[it.k as keyof typeof P].x.length + ' exercices · ~' + estMin(it.k as keyof typeof P) + ' min' : it.k === 'C' ? 'Vélo ou rameur' : it.k === 'W' ? fr(sg) + ' pas, 30 min d\'un coup' : 'Sommeil et protéines'}
+                  {muscu ? P[it.k as keyof typeof P].x.length + ' exercices · ~' + estMin(it.k as keyof typeof P) + ' min' : it.k === 'C' ? (hiitOk(w) ? 'Vélo ou rameur · fractionné vélo possible' : 'Vélo ou rameur, rythme où tu peux parler') : it.k === 'W' ? fr(sg) + (w >= 2 ? ' pas, marche de 45 à 60 min' : ' pas, 30 min d\'un coup') : 'Sommeil et protéines'}
                 </p></>
             )}
           </div>

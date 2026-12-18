@@ -33,14 +33,15 @@ export const EX: Record<string, ExInfo> = {
 };
 
 /** [id, séries, reps min, reps max, repos s] */
-export type ExLine = [string, number, number, number, number];
+/** [id, séries, reps min, reps max, repos s, superset avec le suivant] */
+export type ExLine = [string, number, number, number, number, 1?];
 export type SessionKey = 'FBA' | 'FBB' | 'HA' | 'BA' | 'HB' | 'BB';
 export const P: Record<SessionKey, { n: string; x: ExLine[] }> = {
   FBA: { n: 'Full body A', x: [['presse', 2, 12, 12, 90], ['chest', 2, 12, 12, 90], ['tirv', 2, 12, 12, 90], ['legcurl', 2, 12, 12, 75], ['elev', 2, 15, 15, 60], ['gainage', 2, 30, 30, 45]] },
   FBB: { n: 'Full body B', x: [['hack', 2, 12, 12, 90], ['incl', 2, 12, 12, 90], ['rowiso', 2, 12, 12, 90], ['hipt', 2, 12, 12, 90], ['devh', 2, 12, 12, 90], ['roue', 2, 8, 8, 60]] },
-  HA: { n: 'Haut A', x: [['bench', 3, 6, 8, 150], ['rowbar', 3, 8, 10, 120], ['devh', 3, 8, 10, 120], ['tirv', 3, 10, 12, 90], ['elev', 3, 12, 15, 60], ['ez', 2, 10, 12, 60], ['tric', 2, 12, 15, 60]] },
+  HA: { n: 'Haut A', x: [['bench', 3, 6, 8, 150], ['rowapp', 3, 8, 10, 120], ['devh', 3, 8, 10, 120], ['tirv', 3, 10, 12, 90], ['elev', 3, 12, 15, 60], ['ez', 2, 10, 12, 60, 1], ['tric', 2, 12, 15, 60]] },
   BA: { n: 'Bas A', x: [['squat', 3, 6, 8, 180], ['rdl', 3, 8, 10, 150], ['presse', 3, 10, 12, 120], ['legcurl', 3, 10, 12, 75], ['mollp', 3, 12, 15, 60], ['roue', 3, 8, 12, 60]] },
-  HB: { n: 'Haut B', x: [['incl', 3, 8, 10, 120], ['rowiso', 3, 10, 12, 90], ['ecart', 3, 12, 15, 60], ['pullo', 3, 12, 15, 60], ['face', 3, 15, 15, 60], ['mart', 2, 12, 12, 60], ['nuque', 2, 12, 12, 60]] },
+  HB: { n: 'Haut B', x: [['incl', 3, 8, 10, 120], ['rowiso', 3, 10, 12, 90], ['ecart', 3, 12, 15, 60], ['pullo', 3, 12, 15, 60], ['face', 3, 15, 15, 60], ['elev', 2, 15, 15, 60], ['mart', 2, 12, 12, 60, 1], ['nuque', 2, 12, 12, 60]] },
   BB: { n: 'Bas B', x: [['hipt', 3, 8, 12, 120], ['presse', 3, 12, 15, 90], ['legext', 3, 12, 15, 75], ['legcurl', 3, 12, 12, 75], ['molld', 3, 12, 15, 60], ['releve', 3, 10, 12, 60]] }
 };
 
@@ -49,7 +50,7 @@ export const W1: PlanItem[] = [{ k: 'FBA' }, { k: 'C', m: 30 }, { k: 'W' }, { k:
 export const WN: PlanItem[] = [{ k: 'HA' }, { k: 'BA' }, { k: 'C', m: 40 }, { k: 'HB' }, { k: 'BB' }, { k: 'W' }, { k: 'R' }];
 
 export const ARC = ['Prologue', 'Remise à zéro', 'Les fondations', 'Les fondations', 'Le bilan', "L'intensification", "L'intensification", "L'intensification", 'La relâche'];
-export const RIR = ['', 'Garde 3 à 4 reps en réserve', 'Garde 2 à 3 reps en réserve', 'Garde 2 à 3 reps en réserve', 'Bilan mi-parcours · 2 à 3 reps en réserve', 'Garde 1 à 2 reps en réserve', 'Garde 1 à 2 reps en réserve', 'Garde 1 à 2 reps en réserve', 'Semaine allégée · une série en moins'];
+export const RIR = ['', 'Garde 3 à 4 reps en réserve', 'Garde 2 à 3 reps en réserve', 'Garde 2 à 3 reps en réserve', 'Bilan mi-parcours · 2 à 3 reps en réserve', 'Garde 1 à 2 reps en réserve', 'Garde 1 à 2 reps en réserve', 'Garde 1 à 2 reps en réserve', 'Semaine allégée · une série en moins, 3 reps en réserve'];
 export const QUOTES = ["Respire. La prochaine série t'appartient.", 'Un chapitre à la fois.', "Le gras n'aime pas la régularité.", 'Encore une série. Propre.', 'Bois une gorgée, reviens plus fort.', "La forme d'abord, la charge ensuite.", 'Chaque rep écrit la suite.', "Les jambes tremblent ? C'est l'entraînement qui parle."];
 
 export const isMuscu = (k: string): k is SessionKey => k in P;
@@ -58,7 +59,14 @@ export function weekOf(d: string, start: string) {
   const diff = daysBetween(start, d);
   return diff < 0 ? 0 : Math.min(8, Math.floor(diff / 7) + 1);
 }
-export const planW = (w: number) => (w <= 1 ? W1 : WN);
+/** S4+ : cardio du mercredi à 45 min */
+export const planW = (w: number): PlanItem[] => (w <= 1 ? W1 : w >= 4 ? WN.map((it) => (it.k === 'C' ? { ...it, m: 45 } : it)) : WN);
+/** Cardio de fin de séance : 20 min en S1-S3, 25 min ensuite */
+export const cardioAfter = (w: number) => (w >= 4 ? 25 : 20);
+/** Fractionné vélo optionnel le mercredi en S5-S7 */
+export const hiitOk = (w: number) => w >= 5 && w <= 7;
+export const HIIT_TXT = 'Option fractionné vélo : 10 min tranquille, 8 × (30 s fort / 90 s facile), 10 min tranquille.';
+export const WARMUP = 'Échauffement : 5 min de vélo, mobilité (épaules ou hanches), puis montée en charge 50 % × 7, 70 % × 3, 90 % × 1.';
 export const planFor = (d: string, start: string) => planW(Math.max(1, weekOf(d, start)))[dIdx(d)];
 export function itName(it: PlanItem) {
   if (isMuscu(it.k)) return P[it.k].n + (it.o ? ' (optionnelle)' : '');
@@ -74,5 +82,12 @@ export const videoSearch = (name: string) => 'https://www.youtube.com/results?se
 
 /** Remplacements permanents dans le programme : « FBA:2 » → id du nouvel exercice */
 export type Swaps = Record<string, string>;
-export const linesFor = (k: SessionKey, swaps: Swaps = {}): ExLine[] =>
-  P[k].x.map((x, i) => (swaps[k + ':' + i] && EX[swaps[k + ':' + i]] ? [swaps[k + ':' + i], x[1], x[2], x[3], x[4]] : x));
+/** Lignes de la séance pour la semaine : remplacements, puis 8-10 reps au lieu de 6-8 en S2-S4 (reprise des tendons) */
+export const linesFor = (k: SessionKey, swaps: Swaps = {}, week = 0): ExLine[] =>
+  P[k].x.map((x, i) => {
+    const id = swaps[k + ':' + i] && EX[swaps[k + ':' + i]] ? swaps[k + ':' + i] : x[0];
+    const soft = week >= 2 && week <= 4 && x[2] === 6 && x[3] === 8;
+    const l: ExLine = [id, x[1], soft ? 8 : x[2], soft ? 10 : x[3], x[4]];
+    if (x[5]) l.push(1);
+    return l;
+  });

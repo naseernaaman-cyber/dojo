@@ -1,7 +1,7 @@
 // Règles métier : double progression, séance en cours, chrono, totaux.
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, DEFAULT_SETTINGS, delKV, getKV, setKV, type LiveSession, type Rest, type Session, type Settings, type MealItem, type SetLog } from './db';
-import { EX, QUOTES, exKey, isMuscu, linesFor, setsFor, type ExLine, type PlanItem, type Swaps } from './program';
+import { EX, QUOTES, cardioAfter, exKey, isMuscu, linesFor, setsFor, type ExLine, type PlanItem, type Swaps } from './program';
 import { GHEE } from './foods';
 import { fr } from './dates';
 
@@ -49,12 +49,12 @@ export async function startSession(it: PlanItem, week: number, date: string) {
   }
   const ex = [];
   const swaps = await getKV<Swaps>('swaps', {});
-  for (const x of linesFor(it.k, swaps)) {
+  for (const x of linesFor(it.k, swaps, week)) {
     const sg = suggestFrom(await lastPerf(x[0]), x, x[0]);
     const n = setsFor(x, week);
     ex.push({ id: x[0], alt: false, x, sets: Array.from({ length: n }, () => ({ kg: sg.kg, reps: sg.reps, done: false })) });
   }
-  const live: LiveSession = { key: it.k, week, date, t0: Date.now(), idx: 0, ex, cardio: { machine: 'Vélo', minutes: 20, done: 0 } };
+  const live: LiveSession = { key: it.k, week, date, t0: Date.now(), idx: 0, ex, cardio: { machine: 'Vélo', minutes: cardioAfter(week), done: 0 } };
   await setKV('live', live);
 }
 export const saveLive = (l: LiveSession) => setKV('live', l);

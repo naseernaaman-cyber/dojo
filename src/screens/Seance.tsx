@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, getKV, type LiveSession, type LiveEx } from '../lib/db';
-import { EX, P, RIR, ARC, exKey, exName, isMuscu, itName, linesFor, planW, setsFor, videoSearch, weekOf, weekDates, estMin, type PlanItem, type SessionKey } from '../lib/program';
+import { EX, P, RIR, ARC, HIIT_TXT, WARMUP, exKey, exName, hiitOk, isMuscu, itName, linesFor, planW, setsFor, videoSearch, weekOf, weekDates, estMin, type PlanItem, type SessionKey } from '../lib/program';
 import { abandonSession, finishSession, lastPerf, replaceEx, saveLive, setSwap, startRest, startSession, suggestFrom, useLive, useSettings, useSwaps, vibrate, type Suggestion } from '../lib/logic';
 import { altId } from '../lib/catalog';
 import ExPicker from '../components/ExPicker';
@@ -66,12 +66,12 @@ function Programme() {
             </button>
             {expanded && muscu && (
               <div style={{ marginTop: 8 }}>
-                {linesFor(it.k as SessionKey, swaps).map((x, xi) => (
+                {linesFor(it.k as SessionKey, swaps, w).map((x, xi) => (
                   <div key={xi} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderTop: '1px solid ' + (isToday ? 'rgba(12,12,12,.12)' : 'var(--line)') }}>
                     <div style={{ background: 'var(--p1)', flex: 'none' }}><Picto ex={x[0]} width={64} still /></div>
                     <div style={{ flex: 1, fontSize: 14 }}>
                       <b style={{ display: 'block' }}>{EX[x[0]].n}</b>
-                      <span style={{ opacity: .7 }}>{setsFor(x, w)} × {x[2] === x[3] ? x[2] : x[2] + '–' + x[3]}{EX[x[0]].t ? ' s' : ''} · repos {x[4]} s</span>
+                      <span style={{ opacity: .7 }}>{setsFor(x, w)} × {x[2] === x[3] ? x[2] : x[2] + '–' + x[3]}{EX[x[0]].t ? ' s' : ''} · repos {x[4]} s{x[5] ? ' · superset avec le suivant' : ''}</span>
                       {swaps[it.k + ':' + xi] && (
                         <span style={{ display: 'block', fontSize: 12, color: 'var(--red)', fontWeight: 900 }}>
                           Remplace {EX[P[it.k as SessionKey].x[xi][0]].n} · <button style={{ textDecoration: 'underline', color: 'inherit', fontWeight: 900, minHeight: 32 }} onClick={() => setSwap(it.k + ':' + xi, null)}>remettre</button>
@@ -84,15 +84,15 @@ function Programme() {
                 <button className="btn block" style={{ marginTop: 10 }} onClick={() => start(it)}><Ic n="play" s={18} />Faire cette séance aujourd'hui</button>
               </div>
             )}
-            {expanded && it.k === 'C' && <button className="btn block" style={{ marginTop: 8 }} onClick={() => start(it)}><Ic n="play" s={18} />Lancer le cardio</button>}
-            {expanded && (it.k === 'W' || it.k === 'R') && <p style={{ fontSize: 14, marginTop: 6, opacity: .8 }}>{it.k === 'W' ? 'Marche active : 30 min d\'un coup si possible.' : 'Récupération : sommeil et protéines.'}</p>}
+            {expanded && it.k === 'C' && <>{hiitOk(w) && <p style={{ fontSize: 14, marginTop: 6, opacity: .8 }}>{HIIT_TXT}</p>}<button className="btn block" style={{ marginTop: 8 }} onClick={() => start(it)}><Ic n="play" s={18} />Lancer le cardio</button></>}
+            {expanded && (it.k === 'W' || it.k === 'R') && <p style={{ fontSize: 14, marginTop: 6, opacity: .8 }}>{it.k === 'W' ? (w >= 2 ? 'Marche active de 45 à 60 min, d\'un coup si possible.' : 'Marche active : 30 min d\'un coup si possible.') : 'Récupération : sommeil et protéines.'}</p>}
           </div>
         );
       })}
       <button className="btn ghost block" onClick={() => setCat(true)}><Ic n="search" />Tous les exercices</button>
       {cat && <ExPicker onClose={() => setCat(false)} />}
       {pick && <ExPicker current={pick.id} onClose={() => setPick(null)} onPick={async (id) => { await setSwap(pick.slot, id); setPick(null); toast(EX[id].n + ' entre dans le programme.'); }} />}
-      <p className="mut" style={{ fontSize: 13, padding: '4px 2px' }}>Échauffement avant chaque séance : 5 min de vélo, puis 2 séries légères du premier exercice. 20 min de cardio après la muscu.</p>
+      <p className="mut" style={{ fontSize: 13, padding: '4px 2px' }}>{WARMUP} Cardio doux après la muscu : 20 min en S1-S3, puis 25 min.</p>
     </div>
   );
 }
@@ -197,6 +197,9 @@ function ExPage({ live, i }: { live: LiveSession; i: number }) {
     ex.sets[j][field] = v;
     for (let k = j + 1; k < ex.sets.length; k++) if (!ex.sets[k].done) ex.sets[k][field] = v; // recopie sur les séries suivantes non faites
   });
+  const isA1 = !!e.x[5] && !!live.ex[i + 1];
+  const isA2 = i > 0 && !!live.ex[i - 1].x[5];
+  const pair = isA1 ? live.ex[i + 1] : isA2 ? live.ex[i - 1] : null;
   const validate = (j: number) => {
     unlockAudio();
     const c: LiveSession = structuredClone(live);
@@ -209,11 +212,19 @@ function ExPage({ live, i }: { live: LiveSession; i: number }) {
     setStampAt(j);
     vibrate(60);
     sfx(full ? 'よし!' : 'ドン!');
-    const lastOfAll = full && i === c.ex.length - 1;
-    const nextLabel = full ? (c.ex[i + 1] ? exName(c.ex[i + 1].id, c.ex[i + 1].alt) : 'Cardio de fin') : name + ' · série ' + (ex.sets.findIndex((s) => !s.done) + 1);
-    if (!lastOfAll) startRest(e.x[4], nextLabel);
-    // exercice fini : on passe au suivant (relu en base pour ne rien écraser)
-    if (full) setTimeout(async () => { const l = await getKV<LiveSession | null>('live', null); if (l && l.idx === i) saveLive({ ...l, idx: i + 1 }); }, 900);
+    // change d'écran après le SFX (relu en base pour ne rien écraser)
+    const goTo = (to: number, ms = 900) => setTimeout(async () => { const l = await getKV<LiveSession | null>('live', null); if (l && l.idx === i) saveLive({ ...l, idx: to }); }, ms);
+    // superset : A1 enchaîne sur A2 sans repos ; après A2, repos puis retour sur A1
+    const partner = isA1 ? c.ex[i + 1] : isA2 ? c.ex[i - 1] : null;
+    const partnerLeft = !!partner && partner.sets.some((s) => !s.done);
+    if (isA1 && partnerLeft) { goTo(i + 1, 600); return; }
+    if (isA2 && partnerLeft) { startRest(e.x[4], 'Superset · ' + exName(partner!.id, partner!.alt)); goTo(i - 1, 600); return; }
+    let to = i + 1;
+    if (isA1 && partner && !partnerLeft) to = i + 2; // A2 déjà fini
+    const lastOfAll = full && to >= c.ex.length;
+    const nextLabel = full ? (c.ex[to] ? exName(c.ex[to].id, c.ex[to].alt) : 'Cardio de fin') : name + ' · série ' + (ex.sets.findIndex((s) => !s.done) + 1);
+    if (!lastOfAll || !full) startRest(e.x[4], nextLabel);
+    if (full) goTo(Math.min(to, c.ex.length));
   };
   const nextUndone = e.sets.findIndex((s) => !s.done);
   const [chg, setChg] = useState<'menu' | 'cat' | null>(null);
@@ -246,6 +257,8 @@ function ExPage({ live, i }: { live: LiveSession; i: number }) {
       <div style={{ marginTop: -6 }}>
         <h2 className="d mis" style={{ fontSize: name.length > 20 ? 26 : 32, lineHeight: 1.02, textTransform: 'uppercase' }}>{name}</h2>
         <p className="mut" style={{ fontSize: 13, marginTop: 4 }}>{e.orig ? 'À la place de ' + EX[e.orig].n + ' · ' : e.alt ? 'Alternative · ' : ''}{info.m} · {e.sets.length} × {range}{timed ? ' s' : ''} · repos {e.x[4]} s</p>
+        {pair && <p className="caption light" style={{ marginTop: 6, fontSize: 13 }}><b>Superset</b> avec {exName(pair.id, pair.alt)} : {isA1 ? 'enchaîne sans repos' : 'repos ' + e.x[4] + ' s, puis on revient sur ' + exName(pair.id, pair.alt)}.</p>}
+        {i === 0 && e.sets.every((s) => !s.done) && <p className="mut" style={{ fontSize: 13, marginTop: 6 }}>{WARMUP}</p>}
         {sg && <p style={{ fontSize: 14, marginTop: 6, borderLeft: '4px solid ' + (sg.up ? 'var(--red)' : 'var(--paper)'), paddingLeft: 8 }}>{sg.text}<b className={sg.up ? 'red' : ''}>{sg.strong}</b></p>}
       </div>
 
