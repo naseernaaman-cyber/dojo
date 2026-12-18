@@ -1,7 +1,7 @@
 // Règles métier : double progression, séance en cours, chrono, totaux.
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, DEFAULT_SETTINGS, delKV, getKV, setKV, type LiveSession, type Rest, type Session, type Settings, type MealItem, type SetLog } from './db';
-import { EX, P, QUOTES, exKey, isMuscu, setsFor, type ExLine, type PlanItem } from './program';
+import { EX, QUOTES, exKey, isMuscu, linesFor, setsFor, type ExLine, type PlanItem, type Swaps } from './program';
 import { GHEE } from './foods';
 import { fr } from './dates';
 
@@ -10,6 +10,12 @@ export const useSettings = () => useLiveQuery(() => getKV<Settings>('settings', 
 export const useLive = () => useLiveQuery(() => getKV<LiveSession | null>('live', null), [], undefined);
 export const useRest = () => useLiveQuery(() => getKV<Rest | null>('rest', null), [], null) as Rest | null;
 export const saveSettings = (s: Settings) => setKV('settings', s);
+export const useSwaps = () => useLiveQuery(() => getKV<Swaps>('swaps', {}), [], {}) as Swaps;
+export async function setSwap(slot: string, id: string | null) {
+  const s = await getKV<Swaps>('swaps', {});
+  if (id) s[slot] = id; else delete s[slot];
+  await setKV('swaps', s);
+}
 
 /* ---------- totaux du jour ---------- */
 export const totals = (items: MealItem[]) => items.reduce((a, m) => {
@@ -42,7 +48,8 @@ export async function startSession(it: PlanItem, week: number, date: string) {
     await setKV('live', live); return;
   }
   const ex = [];
-  for (const x of P[it.k].x) {
+  const swaps = await getKV<Swaps>('swaps', {});
+  for (const x of linesFor(it.k, swaps)) {
     const sg = suggestFrom(await lastPerf(x[0]), x, x[0]);
     const n = setsFor(x, week);
     ex.push({ id: x[0], alt: false, x, sets: Array.from({ length: n }, () => ({ kg: sg.kg, reps: sg.reps, done: false })) });
@@ -75,3 +82,13 @@ export const saveRest = (r: Rest | null) => (r ? setKV('rest', r) : delKV('rest'
 
 /* ---------- divers ---------- */
 export const vibrate = (p: number | number[]) => { try { navigator.vibrate?.(p); } catch { /* rien */ } };
+
+/** Remplace l'exercice n°i de la séance en cours ; les séries non faites reprennent la suggestion du nouvel exercice */
+export async function replaceEx(live: LiveSession, i: number, id: string, orig?: string) {
+  const c: LiveSession = structuredClone(live);
+  const e = c.ex[i];
+  e.id = id; e.alt = false; e.orig = orig;
+  const sg = suggestFrom(await lastPerf(id), e.x, id);
+  e.sets.forEach((s) => { if (!s.done) { s.kg = sg.kg; s.reps = sg.reps; } });
+  await saveLive(c);
+}

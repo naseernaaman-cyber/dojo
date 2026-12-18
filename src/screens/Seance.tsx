@@ -2,8 +2,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, getKV, type LiveSession, type LiveEx } from '../lib/db';
-import { EX, P, RIR, ARC, exKey, exName, isMuscu, itName, planW, setsFor, videoSearch, weekOf, weekDates, estMin, type PlanItem } from '../lib/program';
-import { abandonSession, finishSession, lastPerf, saveLive, startRest, startSession, suggestFrom, useLive, useSettings, vibrate, type Suggestion } from '../lib/logic';
+import { EX, P, RIR, ARC, exKey, exName, isMuscu, itName, linesFor, planW, setsFor, videoSearch, weekOf, weekDates, estMin, type PlanItem, type SessionKey } from '../lib/program';
+import { abandonSession, finishSession, lastPerf, replaceEx, saveLive, setSwap, startRest, startSession, suggestFrom, useLive, useSettings, useSwaps, vibrate, type Suggestion } from '../lib/logic';
+import { altId } from '../lib/catalog';
+import ExPicker from '../components/ExPicker';
 import { DN, fr, mmss, shortDate, today } from '../lib/dates';
 import Picto from '../components/Picto';
 import { unlockAudio } from '../components/RestTimer';
@@ -22,6 +24,9 @@ function Programme() {
   const cur = Math.max(1, weekOf(d, st.start));
   const [w, setW] = useState(cur);
   const [open, setOpen] = useState<number | null>(null);
+  const [pick, setPick] = useState<{ slot: string; id: string } | null>(null);
+  const [cat, setCat] = useState(false);
+  const swaps = useSwaps();
   const sessions = useLiveQuery(() => db.sessions.toArray(), [], []);
   const cardio = useLiveQuery(() => db.cardio.toArray(), [], []);
   const dates = weekDates(st.start, w);
@@ -61,13 +66,19 @@ function Programme() {
             </button>
             {expanded && muscu && (
               <div style={{ marginTop: 8 }}>
-                {P[it.k as keyof typeof P].x.map((x) => (
-                  <div key={x[0]} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderTop: '1px solid ' + (isToday ? 'rgba(12,12,12,.12)' : 'var(--line)') }}>
+                {linesFor(it.k as SessionKey, swaps).map((x, xi) => (
+                  <div key={xi} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderTop: '1px solid ' + (isToday ? 'rgba(12,12,12,.12)' : 'var(--line)') }}>
                     <div style={{ background: 'var(--p1)', flex: 'none' }}><Picto ex={x[0]} width={64} still /></div>
                     <div style={{ flex: 1, fontSize: 14 }}>
                       <b style={{ display: 'block' }}>{EX[x[0]].n}</b>
                       <span style={{ opacity: .7 }}>{setsFor(x, w)} × {x[2] === x[3] ? x[2] : x[2] + '–' + x[3]}{EX[x[0]].t ? ' s' : ''} · repos {x[4]} s</span>
+                      {swaps[it.k + ':' + xi] && (
+                        <span style={{ display: 'block', fontSize: 12, color: 'var(--red)', fontWeight: 900 }}>
+                          Remplace {EX[P[it.k as SessionKey].x[xi][0]].n} · <button style={{ textDecoration: 'underline', color: 'inherit', fontWeight: 900, minHeight: 32 }} onClick={() => setSwap(it.k + ':' + xi, null)}>remettre</button>
+                        </span>
+                      )}
                     </div>
+                    <button className="icon-btn" onClick={() => setPick({ slot: it.k + ':' + xi, id: x[0] })} aria-label={'Remplacer ' + EX[x[0]].n} style={{ borderColor: isToday ? 'rgba(12,12,12,.3)' : undefined }}><Ic n="swap" s={18} /></button>
                   </div>
                 ))}
                 <button className="btn block" style={{ marginTop: 10 }} onClick={() => start(it)}><Ic n="play" s={18} />Faire cette séance aujourd'hui</button>
@@ -78,6 +89,9 @@ function Programme() {
           </div>
         );
       })}
+      <button className="btn ghost block" onClick={() => setCat(true)}><Ic n="search" />Tous les exercices</button>
+      {cat && <ExPicker onClose={() => setCat(false)} />}
+      {pick && <ExPicker current={pick.id} onClose={() => setPick(null)} onPick={async (id) => { await setSwap(pick.slot, id); setPick(null); toast(EX[id].n + ' entre dans le programme.'); }} />}
       <p className="mut" style={{ fontSize: 13, padding: '4px 2px' }}>Échauffement avant chaque séance : 5 min de vélo, puis 2 séries légères du premier exercice. 20 min de cardio après la muscu.</p>
     </div>
   );
@@ -202,7 +216,15 @@ function ExPage({ live, i }: { live: LiveSession; i: number }) {
     if (full) setTimeout(async () => { const l = await getKV<LiveSession | null>('live', null); if (l && l.idx === i) saveLive({ ...l, idx: i + 1 }); }, 900);
   };
   const nextUndone = e.sets.findIndex((s) => !s.done);
-  const swapAlt = () => upd((ex) => { ex.alt = !ex.alt; });
+  const [chg, setChg] = useState<'menu' | 'cat' | null>(null);
+  const alt = e.orig ? null : altId(e.id);
+  const useAlt = async () => { setChg(null); if (alt) await replaceEx(live, i, alt, e.id); };
+  const back = async () => { setChg(null); if (e.orig) await replaceEx(live, i, e.orig); };
+  const pickOther = async (id: string, scope: 'once' | 'always') => {
+    setChg(null);
+    if (scope === 'always' && live.key !== 'C') { await setSwap(live.key + ':' + i, id); toast(EX[id].n + ' entre dans le programme.'); }
+    await replaceEx(live, i, id, scope === 'always' ? undefined : e.orig || e.id);
+  };
   const addSet = () => upd((ex) => { const l = ex.sets[ex.sets.length - 1]; ex.sets.push({ kg: l?.kg ?? 0, reps: l?.reps ?? ex.x[2], done: false }); });
   const delSet = () => upd((ex) => { if (ex.sets.length > 1) ex.sets.pop(); });
   const range = e.x[2] === e.x[3] ? String(e.x[2]) : e.x[2] + '–' + e.x[3];
@@ -216,14 +238,14 @@ function ExPage({ live, i }: { live: LiveSession; i: number }) {
         </div>
         <div style={{ position: 'absolute', right: 14, top: 14, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <a className="icon-btn" style={{ background: 'var(--paper)', color: 'var(--ink)', borderColor: 'var(--ink)' }} href={video?.url || videoSearch(name)} target="_blank" rel="noopener" aria-label="Voir en vidéo"><Ic n="video" /></a>
-          <button className="icon-btn" style={{ background: e.alt ? 'var(--red)' : 'var(--paper)', color: e.alt ? '#fff' : 'var(--ink)', borderColor: 'var(--ink)' }} onClick={swapAlt} aria-label={'Passer à l\'alternative : ' + (e.alt ? info.n : info.a)}><Ic n="swap" /></button>
+          <button className="icon-btn" style={{ background: e.orig ? 'var(--red)' : 'var(--paper)', color: e.orig ? '#fff' : 'var(--ink)', borderColor: 'var(--ink)' }} onClick={() => setChg('menu')} aria-label="Changer d'exercice"><Ic n="swap" /></button>
           <button className="icon-btn" style={{ background: 'var(--paper)', color: 'var(--ink)', borderColor: 'var(--ink)' }} onClick={() => setSheet(true)} aria-label="Conseil d'exécution"><Ic n="info" /></button>
         </div>
       </div>
 
       <div style={{ marginTop: -6 }}>
         <h2 className="d mis" style={{ fontSize: name.length > 20 ? 26 : 32, lineHeight: 1.02, textTransform: 'uppercase' }}>{name}</h2>
-        <p className="mut" style={{ fontSize: 13, marginTop: 4 }}>{e.alt ? 'Alternative · ' : ''}{info.m} · {e.sets.length} × {range}{timed ? ' s' : ''} · repos {e.x[4]} s</p>
+        <p className="mut" style={{ fontSize: 13, marginTop: 4 }}>{e.orig ? 'À la place de ' + EX[e.orig].n + ' · ' : e.alt ? 'Alternative · ' : ''}{info.m} · {e.sets.length} × {range}{timed ? ' s' : ''} · repos {e.x[4]} s</p>
         {sg && <p style={{ fontSize: 14, marginTop: 6, borderLeft: '4px solid ' + (sg.up ? 'var(--red)' : 'var(--paper)'), paddingLeft: 8 }}>{sg.text}<b className={sg.up ? 'red' : ''}>{sg.strong}</b></p>}
       </div>
 
@@ -257,10 +279,30 @@ function ExPage({ live, i }: { live: LiveSession; i: number }) {
           <h2 style={{ marginTop: 8 }}>{name}</h2>
           <p className="mut" style={{ marginTop: 4 }}>{info.m}</p>
           <p style={{ marginTop: 12, fontSize: 17, fontWeight: 700 }}>{info.c}</p>
-          <p className="mut" style={{ marginTop: 12, fontSize: 14 }}>Alternative : {info.a}</p>
+          {info.a && <p className="mut" style={{ marginTop: 12, fontSize: 14 }}>Alternative : {info.a}</p>}
           <VideoField k={key} name={name} />
         </Sheet>
       )}
+
+      {chg === 'menu' && (
+        <Sheet onClose={() => setChg(null)}>
+          <span className="kick">Changer d'exercice</span>
+          <h2 style={{ marginTop: 8 }}>{name}</h2>
+          <div style={{ display: 'grid', gap: 8, marginTop: 14 }}>
+            {e.orig && <button className="btn block" onClick={back}>Revenir à {EX[e.orig].n}</button>}
+            {alt && (
+              <button className="case" onClick={useAlt} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 6, textAlign: 'left', border: '2px solid var(--red)' }}>
+                <span style={{ background: 'var(--ink)' }}><Picto ex={alt} width={72} /></span>
+                <span style={{ flex: 1 }}><span className="caps red" style={{ display: 'block' }}>Alternative conseillée</span><b>{EX[alt].n}</b></span>
+                <Ic n="right" />
+              </button>
+            )}
+            <button className="btn ghost block" onClick={() => setChg('cat')}><Ic n="search" />Choisir dans le catalogue</button>
+          </div>
+          <p className="mut" style={{ fontSize: 13, marginTop: 12 }}>Les charges sont suivies à part pour chaque exercice.</p>
+        </Sheet>
+      )}
+      {chg === 'cat' && <ExPicker current={e.id} allowOnce onClose={() => setChg(null)} onPick={pickOther} />}
     </>
   );
 }

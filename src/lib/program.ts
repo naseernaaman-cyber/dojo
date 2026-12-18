@@ -1,7 +1,7 @@
 // Programme validé (repris tel quel du prototype : EX, P, W1, WN).
 import { addD, daysBetween, dIdx } from './dates';
 
-export type ExInfo = { n: string; m: string; c: string; a: string; t?: 1 };
+export type ExInfo = { n: string; m: string; c: string; a: string; t?: 1; g?: string; p?: string; custom?: boolean };
 export const EX: Record<string, ExInfo> = {
   presse: { n: 'Presse à cuisses', m: 'Quadriceps · fessiers', c: "Pieds largeur d'épaules, descends à 90°, ne verrouille jamais les genoux en haut.", a: 'Fentes bulgares' },
   chest: { n: 'Chest press machine', m: 'Pectoraux · triceps', c: 'Omoplates serrées contre le dossier, pousse sans verrouiller les coudes, retour en 2 s.', a: 'Développé couché barre' },
@@ -71,3 +71,8 @@ export const weekDates = (start: string, w: number) => Array.from({ length: 7 },
 export const exKey = (id: string, alt: boolean) => (alt ? id + '~alt' : id);
 export const exName = (id: string, alt: boolean) => (alt ? EX[id].a : EX[id].n);
 export const videoSearch = (name: string) => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(name + ' exécution shorts');
+
+/** Remplacements permanents dans le programme : « FBA:2 » → id du nouvel exercice */
+export type Swaps = Record<string, string>;
+export const linesFor = (k: SessionKey, swaps: Swaps = {}): ExLine[] =>
+  P[k].x.map((x, i) => (swaps[k + ':' + i] && EX[swaps[k + ':' + i]] ? [swaps[k + ':' + i], x[1], x[2], x[3], x[4]] : x));

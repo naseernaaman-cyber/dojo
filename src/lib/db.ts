@@ -3,6 +3,7 @@ import Dexie, { type Table } from 'dexie';
 import type { Cat } from './foods';
 import type { ExLine, SessionKey } from './program';
 import { mondayOf, today } from './dates';
+import type { CustomEx } from './catalog';
 
 export type Settings = { start: string; kcal: number; prot: number };
 export type Weight = { date: string; kg: number };
@@ -15,7 +16,7 @@ export type Cardio = { id?: number; date: string; machine: 'Vélo' | 'Rameur'; m
 export type VideoLink = { exerciseKey: string; url: string };
 
 export type LiveSet = { kg: number; reps: number; done: boolean };
-export type LiveEx = { id: string; alt: boolean; x: ExLine; sets: LiveSet[] };
+export type LiveEx = { id: string; alt: boolean; x: ExLine; sets: LiveSet[]; orig?: string };
 /** Séance en cours, persistée à chaque modification pour survivre à une fermeture */
 export type LiveSession = {
   key: SessionKey | 'C'; week: number; date: string; t0: number; idx: number; ex: LiveEx[];
@@ -35,6 +36,7 @@ class SportDB extends Dexie {
   sessions!: Table<Session, number>;
   cardio!: Table<Cardio, number>;
   videos!: Table<VideoLink, string>;
+  customEx!: Table<CustomEx, string>;
   constructor() {
     super('app-sport');
     this.version(1).stores({
@@ -47,6 +49,8 @@ class SportDB extends Dexie {
       cardio: '++id, date',
       videos: 'exerciseKey'
     });
+    // v2 : exercices perso
+    this.version(2).stores({ customEx: 'id' });
   }
 }
 export const db = new SportDB();
@@ -61,7 +65,7 @@ export const setKV = (key: string, value: unknown) => db.kv.put({ key, value });
 export const delKV = (key: string) => db.kv.delete(key);
 
 /* ---------- export / import JSON (sauvegarde complète) ---------- */
-const TABLES = ['kv', 'weights', 'steps', 'foods', 'meals', 'sessions', 'cardio', 'videos'] as const;
+const TABLES = ['kv', 'weights', 'steps', 'foods', 'meals', 'sessions', 'cardio', 'videos', 'customEx'] as const;
 
 export async function exportAll() {
   const out: Record<string, unknown> = { app: 'app-sport', version: 1, exportedAt: new Date().toISOString() };

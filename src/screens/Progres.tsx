@@ -66,7 +66,7 @@ export default function Progres() {
   const exCur = exSel && exKeys.includes(exSel) ? exSel : exKeys[0];
   const best = (l: SetLog[]) => l.reduce((a, b) => (b.kg > a.kg || (b.kg === a.kg && b.reps > a.reps) ? b : a));
   const loadPts: Pt[] = exCur ? sessions.filter((s) => s.exercises[exCur]?.length).map((s) => { const b = best(s.exercises[exCur]); return { label: shortDate(s.date), v: b.kg || b.reps }; }) : [];
-  const exLabel = (k: string) => { const [id, alt] = k.split('~'); return alt ? EX[id]?.a : EX[id]?.n; };
+  const exLabel = (k: string) => { const [id, alt] = k.split('~'); return (alt ? EX[id]?.a : EX[id]?.n) || 'Exercice supprimé'; };
 
   // records : meilleure série de chaque exercice sur la dernière semaine active
   const records = exKeys.map((k) => {

@@ -1,14 +1,15 @@
 // Pictogramme animé d'un exercice (moteur design/pictos.js), dessiné en SVG direct pour rester fluide.
 import { useEffect, useRef } from 'react';
 import * as E from '../lib/pictos';
+import { patOf } from '../lib/catalog';
 const { picto, tempo, PERIOD } = E;
 const PATS = E.PATS as Record<string, { con: string }>;
-const PAT = E.PAT as Record<string, string>;
 
 const RM = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function svgFor(ex: string, ph: number) {
-  const key = PAT[ex] || 'squat';
+  const p = patOf(ex);
+  const key = PATS[p] ? p : 'squat';
   const r = picto(key, tempo(PATS[key].con, ph));
   return '<g transform="' + r.tf + '"><polyline points="' + r.trail + '" fill="none" stroke="#e5262e" stroke-opacity=".55" stroke-width="' + r.tw + '" stroke-dasharray="2 2.5"/>' +
     r.paths.map((q: { d: string; f: string; s: string; w: number; o: number }) => '<path d="' + q.d + '" fill="' + q.f + '" stroke="' + q.s + '" stroke-width="' + q.w + '" opacity="' + q.o + '" stroke-linecap="round" stroke-linejoin="round"/>').join('') + '</g>';

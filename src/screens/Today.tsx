@@ -2,8 +2,8 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../lib/db';
-import { ARC, P, RIR, estMin, isMuscu, itName, planFor, planW, stepGoal, weekOf } from '../lib/program';
-import { startSession, totals, useLive, useSettings } from '../lib/logic';
+import { ARC, P, RIR, estMin, isMuscu, itName, linesFor, planFor, planW, stepGoal, weekOf, type SessionKey } from '../lib/program';
+import { startSession, totals, useLive, useSettings, useSwaps } from '../lib/logic';
 import { DL, addD, dIdx, fr, longDate, mondayOf, today } from '../lib/dates';
 import Picto from '../components/Picto';
 import { unlockAudio } from '../components/RestTimer';
@@ -31,7 +31,8 @@ export default function Today({ go }: { go: (t: Tab) => void }) {
   const doneToday = sessions.some((s) => s.date === d);
   const chap = sessions.filter((s) => s.key !== 'C').length + 1;
   const muscu = isMuscu(it.k);
-  const firstEx = muscu ? P[it.k as keyof typeof P].x[0][0] : 'presse';
+  const swaps = useSwaps();
+  const firstEx = muscu ? linesFor(it.k as SessionKey, swaps)[0][0] : 'presse';
   const monday = mondayOf(d);
   const mon = dIdx(d) === 0;
 
